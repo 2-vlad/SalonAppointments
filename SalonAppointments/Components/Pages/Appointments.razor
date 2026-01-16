@@ -1,0 +1,466 @@
+@page "/appointments"
+@page "/appointments/new"
+@attribute [Authorize(Roles = "Administrator")]
+@inject IAppointmentService AppointmentService
+@inject IClientService ClientService
+@inject IServiceService ServiceService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+
+<PageTitle>Programări - Salon Appointments</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">
+    <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Class="mr-2" />
+    Gestionare Programări
+</MudText>
+
+<MudPaper Class="pa-4" Elevation="2">
+    <MudGrid>
+        <MudItem xs="12" sm="4" md="3">
+            <MudDatePicker Date="_selectedDate" 
+                           DateChanged="OnDateChanged"
+                           Label="Selectează Data" 
+                           Variant="Variant.Outlined" />
+        </MudItem>
+        <MudItem xs="12" sm="4" md="3">
+            <MudSelect Value="_statusFilter" 
+                       ValueChanged="FilterByStatus"
+                       Label="Filtrare Status" 
+                       Variant="Variant.Outlined"
+                       T="AppointmentStatus?">
+                <MudSelectItem Value="@((AppointmentStatus?)null)">Toate</MudSelectItem>
+                <MudSelectItem Value="@((AppointmentStatus?)AppointmentStatus.Scheduled)">Programate</MudSelectItem>
+                <MudSelectItem Value="@((AppointmentStatus?)AppointmentStatus.Completed)">Finalizate</MudSelectItem>
+                <MudSelectItem Value="@((AppointmentStatus?)AppointmentStatus.Cancelled)">Anulate</MudSelectItem>
+                <MudSelectItem Value="@((AppointmentStatus?)AppointmentStatus.NoShow)">Absente</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="4" md="6" Class="d-flex justify-end align-center">
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenAddDialog">
+                Programare Nouă
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+
+    <MudTable Items="@FilteredAppointments" 
+              Hover="true" 
+              Striped="true" 
+              Loading="@_loading"
+              LoadingProgressColor="Color.Primary"
+              Class="mt-4">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel SortBy="new Func<Appointment, object>(x => x.StartTime)">Data / Ora</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<Appointment, object>(x => x.Client.Name)">Client</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<Appointment, object>(x => x.Service.Name)">Serviciu</MudTableSortLabel></MudTh>
+            <MudTh>Durată</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh Style="text-align: center">Acțiuni</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Data / Ora">
+                <div class="d-flex flex-column">
+                    <MudText Typo="Typo.body2" Color="Color.Primary">
+                        <strong>@context.StartTime.ToString("ddd, dd MMM yyyy")</strong>
+                    </MudText>
+                    <MudText Typo="Typo.body2">
+                        @context.StartTime.ToString("HH:mm") - @context.EndTime.ToString("HH:mm")
+                    </MudText>
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Client">
+                <div class="d-flex align-center">
+                    <MudAvatar Color="Color.Primary" Size="Size.Small" Class="mr-2">
+                        @context.Client.Name[0]
+                    </MudAvatar>
+                    @context.Client.Name
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Serviciu">
+                <MudText>@context.Service.Name</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Success">
+                    @context.Service.Price.ToString("N2") RON
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="Durată">
+                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
+                    @context.Service.DurationMinutes min
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="Status">
+                <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)" Variant="Variant.Filled">
+                    @GetStatusText(context.Status)
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="Acțiuni" Style="text-align: center">
+                @if (context.Status == AppointmentStatus.Scheduled)
+                {
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small">
+                        <MudMenuItem OnClick="@(() => UpdateStatus(context, AppointmentStatus.Completed))"
+                                     Icon="@Icons.Material.Filled.CheckCircle"
+                                     IconColor="Color.Success">
+                            Marchează Finalizat
+                        </MudMenuItem>
+                        <MudMenuItem OnClick="@(() => UpdateStatus(context, AppointmentStatus.NoShow))"
+                                     Icon="@Icons.Material.Filled.PersonOff"
+                                     IconColor="Color.Warning">
+                            Marchează Absent
+                        </MudMenuItem>
+                        <MudMenuItem OnClick="@(() => UpdateStatus(context, AppointmentStatus.Cancelled))"
+                                     Icon="@Icons.Material.Filled.Cancel"
+                                     IconColor="Color.Error">
+                            Anulează
+                        </MudMenuItem>
+                        <MudDivider />
+                        <MudMenuItem OnClick="@(() => OpenEditDialog(context))"
+                                     Icon="@Icons.Material.Filled.Edit"
+                                     IconColor="Color.Primary">
+                            Editează
+                        </MudMenuItem>
+                    </MudMenu>
+                }
+                else
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" 
+                                   Color="Color.Error" 
+                                   Size="Size.Small"
+                                   Title="Șterge"
+                                   OnClick="@(() => ConfirmDelete(context))" />
+                }
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>Nu s-au găsit programări.</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 10, 25, 50, 100 }" />
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+<!-- Add/Edit Dialog -->
+<MudDialog @bind-Visible="_dialogVisible" Options="@_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@(_isEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Add)" Class="mr-2" />
+            @(_isEdit ? "Editează Programare" : "Programare Nouă")
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (!_clients.Any())
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-4">
+                <strong>Nu există clienți!</strong> Trebuie să adăugați cel puțin un client înainte de a crea o programare.
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/clients" Class="ml-2">
+                    Adaugă Client
+                </MudButton>
+            </MudAlert>
+        }
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudSelect @bind-Value="_editingAppointment.ClientId" 
+                       Label="Client" 
+                       Required="true"
+                       RequiredError="Selectați un client"
+                       Variant="Variant.Outlined"
+                       Class="mb-3"
+                       Disabled="@(!_clients.Any())"
+                       T="int">
+                <MudSelectItem Value="0" Disabled="true">-- Selectați un client --</MudSelectItem>
+                @foreach (var client in _clients)
+                {
+                    <MudSelectItem Value="@client.Id">@client.Name (@client.Phone)</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSelect @bind-Value="_editingAppointment.ServiceId" 
+                       Label="Serviciu" 
+                       Required="true"
+                       RequiredError="Selectați un serviciu"
+                       Variant="Variant.Outlined"
+                       Class="mb-3"
+                       T="int">
+                <MudSelectItem Value="0" Disabled="true">-- Selectați un serviciu --</MudSelectItem>
+                @foreach (var service in _activeServices)
+                {
+                    <MudSelectItem Value="@service.Id">
+                        @service.Name (@service.DurationMinutes min - @service.Price.ToString("N2") RON)
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker @bind-Date="_appointmentDate" 
+                                   Label="Data" 
+                                   Required="true"
+                                   RequiredError="Selectați o dată"
+                                   MinDate="@DateTime.Today"
+                                   Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTimePicker @bind-Time="_appointmentTime" 
+                                   Label="Ora" 
+                                   Required="true"
+                                   RequiredError="Selectați ora"
+                                   AmPm="false"
+                                   Variant="Variant.Outlined" />
+                </MudItem>
+            </MudGrid>
+
+            <MudTextField @bind-Value="_editingAppointment.Notes" 
+                          Label="Note (opțional)" 
+                          Lines="2"
+                          Variant="Variant.Outlined"
+                          Class="mt-3" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CloseDialog" Variant="Variant.Text">Anulează</MudButton>
+        <MudButton Color="Color.Primary" 
+                   Variant="Variant.Filled" 
+                   OnClick="SaveAppointment"
+                   Disabled="@(!_formValid || _saving || !_clients.Any())">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Salvează
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<Appointment> _appointments = new();
+    private List<Client> _clients = new();
+    private List<Service> _activeServices = new();
+    private bool _loading = true;
+    private DateTime? _selectedDate;
+    private AppointmentStatus? _statusFilter;
+    
+    // Dialog state
+    private bool _dialogVisible = false;
+    private bool _isEdit = false;
+    private bool _formValid = false;
+    private bool _saving = false;
+    private MudForm _form = null!;
+    private Appointment _editingAppointment = new();
+    private DateTime? _appointmentDate;
+    private TimeSpan? _appointmentTime;
+    
+    private DialogOptions _dialogOptions = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseOnEscapeKey = true
+    };
+
+    private IEnumerable<Appointment> FilteredAppointments
+    {
+        get
+        {
+            var query = _appointments.AsEnumerable();
+            
+            if (_statusFilter.HasValue)
+                query = query.Where(a => a.Status == _statusFilter.Value);
+            
+            return query;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        
+        // Check if we're on /appointments/new route
+        if (Navigation.Uri.EndsWith("/appointments/new", StringComparison.OrdinalIgnoreCase))
+        {
+            OpenAddDialog();
+        }
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _clients = await ClientService.GetAllAsync();
+            _activeServices = await ServiceService.GetActiveAsync();
+            
+            if (_selectedDate.HasValue)
+            {
+                var utcDate = DateTime.SpecifyKind(_selectedDate.Value.Date, DateTimeKind.Utc);
+                _appointments = await AppointmentService.GetByDateAsync(utcDate);
+            }
+            else
+            {
+                _appointments = await AppointmentService.GetAllAsync();
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OnDateChanged(DateTime? date)
+    {
+        _selectedDate = date;
+        await LoadData();
+    }
+
+    private void FilterByStatus(AppointmentStatus? status)
+    {
+        _statusFilter = status;
+    }
+
+    private void OpenAddDialog()
+    {
+        _isEdit = false;
+        _editingAppointment = new Appointment();
+        _appointmentDate = DateTime.Today;
+        _appointmentTime = new TimeSpan(9, 0, 0);
+        _dialogVisible = true;
+    }
+
+    private void OpenEditDialog(Appointment appointment)
+    {
+        _isEdit = true;
+        _editingAppointment = new Appointment
+        {
+            Id = appointment.Id,
+            ClientId = appointment.ClientId,
+            ServiceId = appointment.ServiceId,
+            Notes = appointment.Notes
+        };
+        _appointmentDate = appointment.StartTime.Date;
+        _appointmentTime = appointment.StartTime.TimeOfDay;
+        _dialogVisible = true;
+    }
+
+    private void CloseDialog()
+    {
+        _dialogVisible = false;
+        _editingAppointment = new Appointment();
+        _appointmentDate = null;
+        _appointmentTime = null;
+        
+        // If we were on /appointments/new, navigate back to /appointments
+        if (Navigation.Uri.EndsWith("/appointments/new", StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.NavigateTo("/appointments");
+        }
+    }
+
+    private async Task SaveAppointment()
+    {
+        await _form.Validate();
+        if (!_formValid || !_appointmentDate.HasValue || !_appointmentTime.HasValue) return;
+
+        // Validate that a client and service are selected
+        if (_editingAppointment.ClientId <= 0)
+        {
+            Snackbar.Add("Vă rugăm selectați un client!", Severity.Error);
+            return;
+        }
+        if (_editingAppointment.ServiceId <= 0)
+        {
+            Snackbar.Add("Vă rugăm selectați un serviciu!", Severity.Error);
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            // Combine date and time, ensure UTC
+            var startDateTime = _appointmentDate.Value.Date.Add(_appointmentTime.Value);
+            _editingAppointment.StartTime = DateTime.SpecifyKind(startDateTime, DateTimeKind.Utc);
+
+            if (_isEdit)
+            {
+                await AppointmentService.UpdateAsync(_editingAppointment);
+                Snackbar.Add("Programare actualizată cu succes!", Severity.Success);
+            }
+            else
+            {
+                await AppointmentService.CreateAsync(_editingAppointment);
+                Snackbar.Add("Programare creată cu succes!", Severity.Success);
+            }
+            
+            CloseDialog();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task UpdateStatus(Appointment appointment, AppointmentStatus newStatus)
+    {
+        try
+        {
+            await AppointmentService.UpdateStatusAsync(appointment.Id, newStatus);
+            Snackbar.Add($"Status actualizat: {GetStatusText(newStatus)}", Severity.Success);
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ConfirmDelete(Appointment appointment)
+    {
+        var result = await DialogService.ShowMessageBox(
+            "Confirmare Ștergere",
+            $"Sigur doriți să ștergeți această programare pentru '{appointment.Client.Name}'?",
+            yesText: "Da, șterge",
+            cancelText: "Anulează");
+
+        if (result == true)
+        {
+            try
+            {
+                await AppointmentService.DeleteAsync(appointment.Id);
+                Snackbar.Add("Programare ștearsă cu succes!", Severity.Success);
+                await LoadData();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    private Color GetStatusColor(AppointmentStatus status)
+    {
+        return status switch
+        {
+            AppointmentStatus.Scheduled => Color.Info,
+            AppointmentStatus.Completed => Color.Success,
+            AppointmentStatus.Cancelled => Color.Error,
+            AppointmentStatus.NoShow => Color.Warning,
+            _ => Color.Default
+        };
+    }
+
+    private string GetStatusText(AppointmentStatus status)
+    {
+        return status switch
+        {
+            AppointmentStatus.Scheduled => "Programat",
+            AppointmentStatus.Completed => "Finalizat",
+            AppointmentStatus.Cancelled => "Anulat",
+            AppointmentStatus.NoShow => "Absent",
+            _ => "Necunoscut"
+        };
+    }
+}
+

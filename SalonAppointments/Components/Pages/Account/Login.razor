@@ -1,0 +1,92 @@
+@page "/account/login"
+
+<PageTitle>Autentificare - Salon Appointments</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    <MudPaper Class="pa-6" Elevation="3">
+        <div class="d-flex flex-column align-center mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.ContentCut" Size="Size.Large" Color="Color.Primary" Class="mb-2" />
+            <MudText Typo="Typo.h4" Color="Color.Primary">Salon Appointments</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Autentificare în cont</MudText>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4">@_errorMessage</MudAlert>
+        }
+
+        <form action="/api/account/login" method="post">
+            <MudTextField @bind-Value="_email"
+                          Name="email"
+                          Label="Email"
+                          InputType="InputType.Email"
+                          Required="true"
+                          RequiredError="Email-ul este obligatoriu"
+                          Variant="Variant.Outlined"
+                          Class="mb-4"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Email" />
+
+            <MudTextField @bind-Value="_password"
+                          Name="password"
+                          Label="Parolă"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Required="true"
+                          RequiredError="Parola este obligatorie"
+                          Variant="Variant.Outlined"
+                          Class="mb-4"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showPassword ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                          OnAdornmentClick="TogglePasswordVisibility" />
+
+            <input type="hidden" name="returnUrl" value="@(!string.IsNullOrEmpty(ReturnUrl) ? ReturnUrl : "/")" />
+
+            <MudButton ButtonType="ButtonType.Submit"
+                       Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Disabled="@(string.IsNullOrEmpty(_email) || string.IsNullOrEmpty(_password))">
+                Autentificare
+            </MudButton>
+        </form>
+
+        <MudDivider Class="my-6" />
+
+        <div class="d-flex justify-center">
+            <MudText Typo="Typo.body2">
+                Nu ai cont?
+                <MudLink Href="/account/register" Color="Color.Primary">Înregistrează-te</MudLink>
+            </MudText>
+        </div>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private bool _showPassword;
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private string? _errorMessage;
+
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _errorMessage = Error switch
+        {
+            "invalid" => "Email sau parolă incorectă.",
+            "disabled" => "Contul dvs. a fost dezactivat. Contactați administratorul.",
+            "locked" => "Contul este blocat temporar. Încercați din nou mai târziu.",
+            _ => null
+        };
+    }
+
+    private void TogglePasswordVisibility()
+    {
+        _showPassword = !_showPassword;
+    }
+}

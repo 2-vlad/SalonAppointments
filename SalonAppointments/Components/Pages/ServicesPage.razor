@@ -1,0 +1,306 @@
+@page "/services"
+@attribute [Authorize(Roles = "Administrator")]
+@inject IServiceService ServiceService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Servicii - Salon Appointments</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">
+    <MudIcon Icon="@Icons.Material.Filled.Spa" Class="mr-2" />
+    Gestionare Servicii
+</MudText>
+
+<MudPaper Class="pa-4" Elevation="2">
+    <MudGrid>
+        <MudItem xs="12" sm="6">
+            <MudSwitch @bind-Value="_showInactive" 
+                       Color="Color.Primary" 
+                       Label="Afișează serviciile inactive" 
+                       T="bool" />
+        </MudItem>
+        <MudItem xs="12" sm="6" Class="d-flex justify-end">
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenAddDialog">
+                Serviciu Nou
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+
+    <MudTable Items="@FilteredServices" 
+              Hover="true" 
+              Striped="true" 
+              Loading="@_loading"
+              LoadingProgressColor="Color.Primary"
+              Class="mt-4">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel SortBy="new Func<Service, object>(x => x.Name)">Nume</MudTableSortLabel></MudTh>
+            <MudTh>Descriere</MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<Service, object>(x => x.DurationMinutes)">Durată</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<Service, object>(x => x.Price)">Preț</MudTableSortLabel></MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh Style="text-align: center">Acțiuni</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Nume">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.Spa" Color="@(context.IsActive ? Color.Primary : Color.Default)" Class="mr-2" />
+                    <MudText Style="@(!context.IsActive ? "opacity: 0.5" : "")">@context.Name</MudText>
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Descriere">
+                <MudText Typo="Typo.body2" Style="@(!context.IsActive ? "opacity: 0.5" : "")">
+                    @(context.Description ?? "-")
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="Durată">
+                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">
+                    @context.DurationMinutes min
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="Preț">
+                <MudText Color="Color.Success" Typo="Typo.body1">
+                    <strong>@context.Price.ToString("N2") RON</strong>
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="Status">
+                <MudChip T="string" Size="Size.Small" 
+                         Color="@(context.IsActive ? Color.Success : Color.Default)"
+                         Variant="Variant.Filled">
+                    @(context.IsActive ? "Activ" : "Inactiv")
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="Acțiuni" Style="text-align: center">
+                <MudIconButton Icon="@(context.IsActive ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)" 
+                               Color="@(context.IsActive ? Color.Warning : Color.Success)" 
+                               Size="Size.Small"
+                               Title="@(context.IsActive ? "Dezactivează" : "Activează")"
+                               OnClick="@(() => ToggleActive(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" 
+                               Color="Color.Primary" 
+                               Size="Size.Small"
+                               Title="Editează"
+                               OnClick="@(() => OpenEditDialog(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" 
+                               Color="Color.Error" 
+                               Size="Size.Small"
+                               Title="Șterge"
+                               OnClick="@(() => ConfirmDelete(context))" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>Nu s-au găsit servicii.</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" />
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+<!-- Add/Edit Dialog -->
+<MudDialog @bind-Visible="_dialogVisible" Options="@_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@(_isEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.Add)" Class="mr-2" />
+            @(_isEdit ? "Editează Serviciu" : "Serviciu Nou")
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudTextField @bind-Value="_editingService.Name" 
+                          Label="Numele Serviciului" 
+                          Required="true"
+                          RequiredError="Numele este obligatoriu"
+                          Variant="Variant.Outlined"
+                          Class="mb-3" />
+            
+            <MudTextField @bind-Value="_editingService.Description" 
+                          Label="Descriere (opțional)" 
+                          Lines="2"
+                          Variant="Variant.Outlined"
+                          Class="mb-3" />
+            
+            <MudGrid>
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_editingService.DurationMinutes" 
+                                     Label="Durată (minute)" 
+                                     Required="true"
+                                     RequiredError="Durata este obligatorie"
+                                     Min="5"
+                                     Max="480"
+                                     Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_editingService.Price" 
+                                     Label="Preț (RON)" 
+                                     Required="true"
+                                     RequiredError="Prețul este obligatoriu"
+                                     Min="0"
+                                     Format="N2"
+                                     Variant="Variant.Outlined" />
+                </MudItem>
+            </MudGrid>
+            
+            <MudSwitch @bind-Value="_editingService.IsActive" 
+                       Color="Color.Success" 
+                       Label="Serviciu Activ"
+                       Class="mt-3"
+                       T="bool" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CloseDialog" Variant="Variant.Text">Anulează</MudButton>
+        <MudButton Color="Color.Primary" 
+                   Variant="Variant.Filled" 
+                   OnClick="SaveService"
+                   Disabled="@(!_formValid || _saving)">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Salvează
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<Service> _services = new();
+    private bool _loading = true;
+    private bool _showInactive = false;
+    
+    // Dialog state
+    private bool _dialogVisible = false;
+    private bool _isEdit = false;
+    private bool _formValid = false;
+    private bool _saving = false;
+    private MudForm _form = null!;
+    private Service _editingService = new() { IsActive = true };
+    
+    private DialogOptions _dialogOptions = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseOnEscapeKey = true
+    };
+
+    private IEnumerable<Service> FilteredServices => 
+        _showInactive ? _services : _services.Where(s => s.IsActive);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadServices();
+    }
+
+    private async Task LoadServices()
+    {
+        _loading = true;
+        try
+        {
+            _services = await ServiceService.GetAllAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenAddDialog()
+    {
+        _isEdit = false;
+        _editingService = new Service { IsActive = true, DurationMinutes = 30 };
+        _dialogVisible = true;
+    }
+
+    private void OpenEditDialog(Service service)
+    {
+        _isEdit = true;
+        _editingService = new Service
+        {
+            Id = service.Id,
+            Name = service.Name,
+            Description = service.Description,
+            DurationMinutes = service.DurationMinutes,
+            Price = service.Price,
+            IsActive = service.IsActive
+        };
+        _dialogVisible = true;
+    }
+
+    private void CloseDialog()
+    {
+        _dialogVisible = false;
+        _editingService = new Service { IsActive = true };
+    }
+
+    private async Task SaveService()
+    {
+        await _form.Validate();
+        if (!_formValid) return;
+
+        _saving = true;
+        try
+        {
+            if (_isEdit)
+            {
+                await ServiceService.UpdateAsync(_editingService);
+                Snackbar.Add("Serviciu actualizat cu succes!", Severity.Success);
+            }
+            else
+            {
+                await ServiceService.CreateAsync(_editingService);
+                Snackbar.Add("Serviciu adăugat cu succes!", Severity.Success);
+            }
+            
+            CloseDialog();
+            await LoadServices();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ToggleActive(Service service)
+    {
+        try
+        {
+            await ServiceService.ToggleActiveAsync(service.Id);
+            Snackbar.Add($"Serviciul a fost {(service.IsActive ? "dezactivat" : "activat")}!", Severity.Info);
+            await LoadServices();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ConfirmDelete(Service service)
+    {
+        var result = await DialogService.ShowMessageBox(
+            "Confirmare Ștergere",
+            $"Sigur doriți să ștergeți serviciul '{service.Name}'? Această acțiune este ireversibilă.",
+            yesText: "Da, șterge",
+            cancelText: "Anulează");
+
+        if (result == true)
+        {
+            try
+            {
+                await ServiceService.DeleteAsync(service.Id);
+                Snackbar.Add("Serviciu șters cu succes!", Severity.Success);
+                await LoadServices();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}
+

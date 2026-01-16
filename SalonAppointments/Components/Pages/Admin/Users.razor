@@ -1,0 +1,204 @@
+@page "/admin/users"
+@using Microsoft.AspNetCore.Identity
+@attribute [Authorize(Roles = "Administrator")]
+@inject UserManager<ApplicationUser> UserManager
+@inject RoleManager<IdentityRole> RoleManager
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Gestionare Utilizatori - Salon Appointments</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">
+    <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Class="mr-2" />
+    Gestionare Utilizatori
+</MudText>
+
+<MudPaper Class="pa-4" Elevation="2">
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <MudTable Items="@_users" Hover="true" Striped="true" Loading="@_loading">
+            <HeaderContent>
+                <MudTh>Utilizator</MudTh>
+                <MudTh>Email</MudTh>
+                <MudTh>Rol</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Înregistrat</MudTh>
+                <MudTh Style="text-align: center">Acțiuni</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Utilizator">
+                    <div class="d-flex align-center">
+                        <MudAvatar Color="@(context.IsAdmin ? Color.Secondary : Color.Primary)" Size="Size.Small" Class="mr-2">
+                            @context.User.FullName[0]
+                        </MudAvatar>
+                        @context.User.FullName
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Email">@context.User.Email</MudTd>
+                <MudTd DataLabel="Rol">
+                    <MudChip T="string" Size="Size.Small" 
+                             Color="@(context.IsAdmin ? Color.Secondary : Color.Default)" 
+                             Variant="Variant.Filled">
+                        @(context.IsAdmin ? "Administrator" : "Utilizator")
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Status">
+                    <MudChip T="string" Size="Size.Small" 
+                             Color="@(context.User.IsActive ? Color.Success : Color.Error)"
+                             Variant="Variant.Outlined">
+                        @(context.User.IsActive ? "Activ" : "Dezactivat")
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Înregistrat">
+                    @context.User.CreatedAt.ToString("dd.MM.yyyy")
+                </MudTd>
+                <MudTd DataLabel="Acțiuni" Style="text-align: center">
+                    @if (context.User.Email != "admin@salon.com")
+                    {
+                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small">
+                            @if (!context.IsAdmin)
+                            {
+                                <MudMenuItem OnClick="@(() => PromoteToAdmin(context.User))"
+                                             Icon="@Icons.Material.Filled.AdminPanelSettings"
+                                             IconColor="Color.Secondary">
+                                    Promovează ca Admin
+                                </MudMenuItem>
+                            }
+                            else
+                            {
+                                <MudMenuItem OnClick="@(() => DemoteFromAdmin(context.User))"
+                                             Icon="@Icons.Material.Filled.PersonRemove"
+                                             IconColor="Color.Warning">
+                                    Retrogradează
+                                </MudMenuItem>
+                            }
+                            <MudDivider />
+                            @if (context.User.IsActive)
+                            {
+                                <MudMenuItem OnClick="@(() => ToggleUserStatus(context.User))"
+                                             Icon="@Icons.Material.Filled.Block"
+                                             IconColor="Color.Error">
+                                    Dezactivează
+                                </MudMenuItem>
+                            }
+                            else
+                            {
+                                <MudMenuItem OnClick="@(() => ToggleUserStatus(context.User))"
+                                             Icon="@Icons.Material.Filled.CheckCircle"
+                                             IconColor="Color.Success">
+                                    Activează
+                                </MudMenuItem>
+                            }
+                        </MudMenu>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Admin Principal</MudText>
+                    }
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText>Nu există utilizatori.</MudText>
+            </NoRecordsContent>
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new int[] { 10, 25, 50 }" />
+            </PagerContent>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    private bool _loading = true;
+    private List<UserViewModel> _users = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        _loading = true;
+        try
+        {
+            var users = UserManager.Users.OrderBy(u => u.FullName).ToList();
+            _users = new List<UserViewModel>();
+
+            foreach (var user in users)
+            {
+                var roles = await UserManager.GetRolesAsync(user);
+                _users.Add(new UserViewModel
+                {
+                    User = user,
+                    IsAdmin = roles.Contains(UserRoles.Administrator)
+                });
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task PromoteToAdmin(ApplicationUser user)
+    {
+        var result = await DialogService.ShowMessageBox(
+            "Confirmare Promovare",
+            $"Sigur doriți să promovați utilizatorul '{user.FullName}' ca Administrator?",
+            yesText: "Da, promovează",
+            cancelText: "Anulează");
+
+        if (result == true)
+        {
+            await UserManager.AddToRoleAsync(user, UserRoles.Administrator);
+            Snackbar.Add($"{user.FullName} a fost promovat ca Administrator.", Severity.Success);
+            await LoadUsers();
+        }
+    }
+
+    private async Task DemoteFromAdmin(ApplicationUser user)
+    {
+        var result = await DialogService.ShowMessageBox(
+            "Confirmare Retrogradare",
+            $"Sigur doriți să retrogradați utilizatorul '{user.FullName}' la rol de Utilizator?",
+            yesText: "Da, retrogradează",
+            cancelText: "Anulează");
+
+        if (result == true)
+        {
+            await UserManager.RemoveFromRoleAsync(user, UserRoles.Administrator);
+            Snackbar.Add($"{user.FullName} a fost retrogradat la Utilizator.", Severity.Info);
+            await LoadUsers();
+        }
+    }
+
+    private async Task ToggleUserStatus(ApplicationUser user)
+    {
+        var action = user.IsActive ? "dezactivați" : "activați";
+        var result = await DialogService.ShowMessageBox(
+            "Confirmare",
+            $"Sigur doriți să {action} utilizatorul '{user.FullName}'?",
+            yesText: $"Da, {action}",
+            cancelText: "Anulează");
+
+        if (result == true)
+        {
+            user.IsActive = !user.IsActive;
+            await UserManager.UpdateAsync(user);
+            Snackbar.Add($"Utilizatorul a fost {(user.IsActive ? "activat" : "dezactivat")}.", 
+                         user.IsActive ? Severity.Success : Severity.Warning);
+            await LoadUsers();
+        }
+    }
+
+    private class UserViewModel
+    {
+        public ApplicationUser User { get; set; } = null!;
+        public bool IsAdmin { get; set; }
+    }
+}
+

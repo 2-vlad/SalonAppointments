@@ -1,0 +1,183 @@
+@page "/account/profile"
+@using Microsoft.AspNetCore.Identity
+@attribute [Authorize]
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ISnackbar Snackbar
+
+<PageTitle>Profilul Meu - Salon Appointments</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small">
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.Person" Class="mr-2" />
+        Profilul Meu
+    </MudText>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (_user != null)
+    {
+        <MudPaper Class="pa-6" Elevation="2">
+            <MudForm @ref="_form" @bind-IsValid="_formValid">
+                <MudTextField @bind-Value="_user.FullName"
+                              Label="Nume Complet"
+                              Required="true"
+                              RequiredError="Numele este obligatoriu"
+                              Variant="Variant.Outlined"
+                              Class="mb-4" />
+
+                <MudTextField Value="@_user.Email"
+                              Label="Email"
+                              Disabled="true"
+                              Variant="Variant.Outlined"
+                              Class="mb-4"
+                              HelperText="Email-ul nu poate fi modificat" />
+
+                <MudTextField @bind-Value="_user.PhoneNumber"
+                              Label="Telefon"
+                              InputType="InputType.Telephone"
+                              Variant="Variant.Outlined"
+                              Class="mb-4" />
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           OnClick="SaveProfile"
+                           Disabled="@(!_formValid || _saving)">
+                    @if (_saving)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    }
+                    Salvează Modificările
+                </MudButton>
+            </MudForm>
+
+            <MudDivider Class="my-6" />
+
+            <MudText Typo="Typo.h6" Class="mb-4">Schimbă Parola</MudText>
+
+            <MudTextField @bind-Value="_currentPassword"
+                          Label="Parola Curentă"
+                          InputType="InputType.Password"
+                          Variant="Variant.Outlined"
+                          Class="mb-3" />
+
+            <MudTextField @bind-Value="_newPassword"
+                          Label="Parola Nouă"
+                          InputType="InputType.Password"
+                          Variant="Variant.Outlined"
+                          Class="mb-3"
+                          HelperText="Minim 6 caractere, o literă și o cifră" />
+
+            <MudTextField @bind-Value="_confirmNewPassword"
+                          Label="Confirmă Parola Nouă"
+                          InputType="InputType.Password"
+                          Variant="Variant.Outlined"
+                          Class="mb-4" />
+
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       OnClick="ChangePassword"
+                       Disabled="@(string.IsNullOrEmpty(_currentPassword) || string.IsNullOrEmpty(_newPassword) || _changingPassword)">
+                @if (_changingPassword)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                }
+                Schimbă Parola
+            </MudButton>
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private bool _loading = true;
+    private bool _saving = false;
+    private bool _changingPassword = false;
+    private bool _formValid = false;
+    private MudForm _form = null!;
+    private ApplicationUser? _user;
+    private string _currentPassword = string.Empty;
+    private string _newPassword = string.Empty;
+    private string _confirmNewPassword = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var claimsPrincipal = authState.User;
+        
+        if (claimsPrincipal.Identity?.IsAuthenticated == true)
+        {
+            _user = await UserManager.GetUserAsync(claimsPrincipal);
+        }
+        
+        _loading = false;
+    }
+
+    private async Task SaveProfile()
+    {
+        if (_user == null) return;
+
+        _saving = true;
+        try
+        {
+            var result = await UserManager.UpdateAsync(_user);
+            if (result.Succeeded)
+            {
+                Snackbar.Add("Profil actualizat cu succes!", Severity.Success);
+            }
+            else
+            {
+                foreach (var error in result.Errors)
+                {
+                    Snackbar.Add(error.Description, Severity.Error);
+                }
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ChangePassword()
+    {
+        if (_user == null) return;
+
+        if (_newPassword != _confirmNewPassword)
+        {
+            Snackbar.Add("Parolele nu coincid!", Severity.Error);
+            return;
+        }
+
+        _changingPassword = true;
+        try
+        {
+            var result = await UserManager.ChangePasswordAsync(_user, _currentPassword, _newPassword);
+            if (result.Succeeded)
+            {
+                Snackbar.Add("Parola a fost schimbată cu succes!", Severity.Success);
+                _currentPassword = string.Empty;
+                _newPassword = string.Empty;
+                _confirmNewPassword = string.Empty;
+            }
+            else
+            {
+                foreach (var error in result.Errors)
+                {
+                    var message = error.Description switch
+                    {
+                        var e when e.Contains("Incorrect password") => "Parola curentă este incorectă.",
+                        _ => error.Description
+                    };
+                    Snackbar.Add(message, Severity.Error);
+                }
+            }
+        }
+        finally
+        {
+            _changingPassword = false;
+        }
+    }
+}
+

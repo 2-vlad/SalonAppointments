@@ -1,0 +1,274 @@
+@page "/clients"
+@attribute [Authorize(Roles = "Administrator")]
+@inject IClientService ClientService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Clienți - Salon Appointments</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">
+    <MudIcon Icon="@Icons.Material.Filled.People" Class="mr-2" />
+    Gestionare Clienți
+</MudText>
+
+<MudPaper Class="pa-4" Elevation="2">
+    <MudGrid>
+        <MudItem xs="12" sm="6" md="4">
+            <MudTextField @bind-Value="_searchTerm" 
+                          Label="Caută client" 
+                          Variant="Variant.Outlined" 
+                          Adornment="Adornment.Start" 
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true"
+                          DebounceInterval="300"
+                          OnDebounceIntervalElapsed="SearchClients" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="8" Class="d-flex justify-end align-center">
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       StartIcon="@Icons.Material.Filled.PersonAdd"
+                       OnClick="OpenAddDialog">
+                Client Nou
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+
+    <MudTable Items="@_clients" 
+              Hover="true" 
+              Striped="true" 
+              Loading="@_loading"
+              LoadingProgressColor="Color.Primary"
+              Class="mt-4">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel SortBy="new Func<Client, object>(x => x.Name)">Nume</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<Client, object>(x => x.Phone)">Telefon</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<Client, object>(x => x.Email ?? string.Empty)">Email</MudTableSortLabel></MudTh>
+            <MudTh><MudTableSortLabel SortBy="new Func<Client, object>(x => x.CreatedAt)">Data Înregistrării</MudTableSortLabel></MudTh>
+            <MudTh Style="text-align: center">Acțiuni</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Nume">
+                <div class="d-flex align-center">
+                    <MudAvatar Color="Color.Primary" Size="Size.Small" Class="mr-2">
+                        @context.Name[0]
+                    </MudAvatar>
+                    @context.Name
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Telefon">
+                <MudLink Href="@($"tel:{context.Phone}")">@context.Phone</MudLink>
+            </MudTd>
+            <MudTd DataLabel="Email">
+                @if (!string.IsNullOrEmpty(context.Email))
+                {
+                    <MudLink Href="@($"mailto:{context.Email}")">@context.Email</MudLink>
+                }
+                else
+                {
+                    <MudText Color="Color.Secondary">-</MudText>
+                }
+            </MudTd>
+            <MudTd DataLabel="Data Înregistrării">
+                @context.CreatedAt.ToString("dd.MM.yyyy")
+            </MudTd>
+            <MudTd DataLabel="Acțiuni" Style="text-align: center">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" 
+                               Color="Color.Primary" 
+                               Size="Size.Small"
+                               Title="Editează"
+                               OnClick="@(() => OpenEditDialog(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" 
+                               Color="Color.Error" 
+                               Size="Size.Small"
+                               Title="Șterge"
+                               OnClick="@(() => ConfirmDelete(context))" />
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>Nu s-au găsit clienți.</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 10, 25, 50, 100 }" />
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+<!-- Add/Edit Dialog -->
+<MudDialog @bind-Visible="_dialogVisible" Options="@_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@(_isEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.PersonAdd)" Class="mr-2" />
+            @(_isEdit ? "Editează Client" : "Client Nou")
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_formValid">
+            <MudTextField @bind-Value="_editingClient.Name" 
+                          Label="Nume Complet" 
+                          Required="true"
+                          RequiredError="Numele este obligatoriu"
+                          Variant="Variant.Outlined"
+                          Class="mb-3" />
+            
+            <MudTextField @bind-Value="_editingClient.Phone" 
+                          Label="Telefon" 
+                          Required="true"
+                          RequiredError="Telefonul este obligatoriu"
+                          InputType="InputType.Telephone"
+                          Variant="Variant.Outlined"
+                          Class="mb-3" />
+            
+            <MudTextField @bind-Value="_editingClient.Email" 
+                          Label="Email (opțional)" 
+                          InputType="InputType.Email"
+                          Variant="Variant.Outlined" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CloseDialog" Variant="Variant.Text">Anulează</MudButton>
+        <MudButton Color="Color.Primary" 
+                   Variant="Variant.Filled" 
+                   OnClick="SaveClient"
+                   Disabled="@(!_formValid || _saving)">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Salvează
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<Client> _clients = new();
+    private bool _loading = true;
+    private string _searchTerm = string.Empty;
+    
+    // Dialog state
+    private bool _dialogVisible = false;
+    private bool _isEdit = false;
+    private bool _formValid = false;
+    private bool _saving = false;
+    private MudForm _form = null!;
+    private Client _editingClient = new();
+    
+    private DialogOptions _dialogOptions = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        CloseOnEscapeKey = true
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadClients();
+    }
+
+    private async Task LoadClients()
+    {
+        _loading = true;
+        try
+        {
+            _clients = await ClientService.GetAllAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SearchClients()
+    {
+        _loading = true;
+        try
+        {
+            _clients = await ClientService.SearchAsync(_searchTerm);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenAddDialog()
+    {
+        _isEdit = false;
+        _editingClient = new Client();
+        _dialogVisible = true;
+    }
+
+    private void OpenEditDialog(Client client)
+    {
+        _isEdit = true;
+        _editingClient = new Client
+        {
+            Id = client.Id,
+            Name = client.Name,
+            Phone = client.Phone,
+            Email = client.Email
+        };
+        _dialogVisible = true;
+    }
+
+    private void CloseDialog()
+    {
+        _dialogVisible = false;
+        _editingClient = new Client();
+    }
+
+    private async Task SaveClient()
+    {
+        await _form.Validate();
+        if (!_formValid) return;
+
+        _saving = true;
+        try
+        {
+            if (_isEdit)
+            {
+                await ClientService.UpdateAsync(_editingClient);
+                Snackbar.Add("Client actualizat cu succes!", Severity.Success);
+            }
+            else
+            {
+                await ClientService.CreateAsync(_editingClient);
+                Snackbar.Add("Client adăugat cu succes!", Severity.Success);
+            }
+            
+            CloseDialog();
+            await LoadClients();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ConfirmDelete(Client client)
+    {
+        var result = await DialogService.ShowMessageBox(
+            "Confirmare Ștergere",
+            $"Sigur doriți să ștergeți clientul '{client.Name}'?",
+            yesText: "Da, șterge",
+            cancelText: "Anulează");
+
+        if (result == true)
+        {
+            try
+            {
+                await ClientService.DeleteAsync(client.Id);
+                Snackbar.Add("Client șters cu succes!", Severity.Success);
+                await LoadClients();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}
+

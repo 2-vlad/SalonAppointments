@@ -1,0 +1,20 @@
+@page "/account/logout"
+@inject NavigationManager Navigation
+
+<PageTitle>Deconectare - Salon Appointments</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16">
+    <MudPaper Class="pa-8 text-center" Elevation="3">
+        <MudIcon Icon="@Icons.Material.Filled.Logout" Size="Size.Large" Color="Color.Primary" Class="mb-4" />
+        <MudText Typo="Typo.h5" Class="mb-4">Te deconectezi...</MudText>
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+    </MudPaper>
+</MudContainer>
+
+@code {
+    protected override void OnInitialized()
+    {
+        // Redirect to the logout endpoint which will sign out and redirect to login
+        Navigation.NavigateTo("/api/account/logout", forceLoad: true);
+    }
+}

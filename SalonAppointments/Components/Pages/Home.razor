@@ -1,0 +1,445 @@
+﻿@page "/"
+@using Microsoft.AspNetCore.Identity
+@attribute [Authorize]
+@inject IAppointmentService AppointmentService
+@inject IClientService ClientService
+@inject IServiceService ServiceService
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>@(_isAdmin ? "Panou Principal" : "Programare Nouă") - Salon Appointments</PageTitle>
+
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-4" />
+}
+else if (_isAdmin)
+{
+    @* ADMIN DASHBOARD *@
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.Dashboard" Class="mr-2" />
+        Panou Principal
+    </MudText>
+
+    <MudGrid>
+        <!-- Stats Cards -->
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <div class="d-flex align-center">
+                    <MudAvatar Color="Color.Primary" Size="Size.Large" Class="mr-4">
+                        <MudIcon Icon="@Icons.Material.Filled.CalendarToday" />
+                    </MudAvatar>
+                    <div>
+                        <MudText Typo="Typo.h4">@_todayAppointments</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Programări Azi</MudText>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <div class="d-flex align-center">
+                    <MudAvatar Color="Color.Success" Size="Size.Large" Class="mr-4">
+                        <MudIcon Icon="@Icons.Material.Filled.EventAvailable" />
+                    </MudAvatar>
+                    <div>
+                        <MudText Typo="Typo.h4">@_upcomingAppointments</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Următoarele 7 Zile</MudText>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <div class="d-flex align-center">
+                    <MudAvatar Color="Color.Info" Size="Size.Large" Class="mr-4">
+                        <MudIcon Icon="@Icons.Material.Filled.People" />
+                    </MudAvatar>
+                    <div>
+                        <MudText Typo="Typo.h4">@_totalClients</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Total Clienți</MudText>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <div class="d-flex align-center">
+                    <MudAvatar Color="Color.Warning" Size="Size.Large" Class="mr-4">
+                        <MudIcon Icon="@Icons.Material.Filled.Spa" />
+                    </MudAvatar>
+                    <div>
+                        <MudText Typo="Typo.h4">@_activeServices</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Servicii Active</MudText>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <!-- Today's Appointments -->
+        <MudItem xs="12" md="8">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.h6" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.Today" Class="mr-2" />
+                    Programările de Azi (@DateTime.Today.ToString("dd MMMM yyyy"))
+                </MudText>
+                
+                @if (_todayAppointmentsList.Any())
+                {
+                    <MudTable Items="@_todayAppointmentsList" Hover="true" Striped="true" Dense="true">
+                        <HeaderContent>
+                            <MudTh>Ora</MudTh>
+                            <MudTh>Client</MudTh>
+                            <MudTh>Serviciu</MudTh>
+                            <MudTh>Status</MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="Ora">
+                                <MudText Typo="Typo.body2" Color="Color.Primary">
+                                    @context.StartTime.ToString("HH:mm") - @context.EndTime.ToString("HH:mm")
+                                </MudText>
+                            </MudTd>
+                            <MudTd DataLabel="Client">@context.Client.Name</MudTd>
+                            <MudTd DataLabel="Serviciu">@context.Service.Name</MudTd>
+                            <MudTd DataLabel="Status">
+                                <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)">
+                                    @GetStatusText(context.Status)
+                                </MudChip>
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Class="mt-4">
+                        Nu există programări pentru azi.
+                    </MudAlert>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <!-- Quick Actions -->
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.h6" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.FlashOn" Class="mr-2" />
+                    Acțiuni Rapide
+                </MudText>
+                
+                <MudStack Spacing="3">
+                    <MudButton Variant="Variant.Filled" 
+                               Color="Color.Primary" 
+                               StartIcon="@Icons.Material.Filled.Add" 
+                               FullWidth="true"
+                               Href="/appointments/new">
+                        Programare Nouă
+                    </MudButton>
+                    
+                    <MudButton Variant="Variant.Outlined" 
+                               Color="Color.Primary" 
+                               StartIcon="@Icons.Material.Filled.PersonAdd" 
+                               FullWidth="true"
+                               Href="/clients">
+                        Gestionează Clienți
+                    </MudButton>
+                    
+                    <MudButton Variant="Variant.Outlined" 
+                               Color="Color.Secondary" 
+                               StartIcon="@Icons.Material.Filled.CalendarMonth" 
+                               FullWidth="true"
+                               Href="/appointments">
+                        Vezi Toate Programările
+                    </MudButton>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+else
+{
+    @* USER BOOKING PAGE *@
+    <MudText Typo="Typo.h4" Class="mb-4">
+        <MudIcon Icon="@Icons.Material.Filled.EventAvailable" Class="mr-2" />
+        Programare Nouă
+    </MudText>
+
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-6" Elevation="2">
+                <MudText Typo="Typo.h6" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.Add" Class="mr-2" />
+                    Creează o programare
+                </MudText>
+                
+                <MudForm @ref="_form" @bind-IsValid="_formValid">
+                    <MudSelect @bind-Value="_newAppointment.ServiceId"
+                               Label="Selectează Serviciul"
+                               Required="true"
+                               RequiredError="Selectați un serviciu"
+                               Variant="Variant.Outlined"
+                               Class="mb-4"
+                               T="int">
+                        <MudSelectItem Value="0" Disabled="true">-- Alegeți serviciul dorit --</MudSelectItem>
+                        @foreach (var service in _services)
+                        {
+                            <MudSelectItem Value="@service.Id">
+                                <div class="d-flex justify-space-between align-center" style="width: 100%">
+                                    <span>@service.Name</span>
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">
+                                        @service.DurationMinutes min • @service.Price.ToString("N0") RON
+                                    </MudChip>
+                                </div>
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    <MudDatePicker @bind-Date="_appointmentDate"
+                                   Label="Selectează Data"
+                                   Required="true"
+                                   RequiredError="Selectați o dată"
+                                   MinDate="@DateTime.Today"
+                                   Variant="Variant.Outlined"
+                                   Class="mb-4" />
+
+                    <MudTimePicker @bind-Time="_appointmentTime"
+                                   Label="Selectează Ora"
+                                   Required="true"
+                                   RequiredError="Selectați ora"
+                                   AmPm="false"
+                                   Variant="Variant.Outlined"
+                                   Class="mb-4" />
+
+                    <MudTextField @bind-Value="_newAppointment.Notes"
+                                  Label="Observații (opțional)"
+                                  Lines="2"
+                                  Variant="Variant.Outlined"
+                                  Placeholder="Ex: Menționați preferințe speciale..."
+                                  Class="mb-4" />
+
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               Size="Size.Large"
+                               StartIcon="@Icons.Material.Filled.Check"
+                               OnClick="BookAppointment"
+                               Disabled="@(!_formValid || _saving || _newAppointment.ServiceId == 0)">
+                        @if (_saving)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        Confirmă Programarea
+                    </MudButton>
+                </MudForm>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-6" Elevation="2">
+                <MudText Typo="Typo.h6" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.Info" Class="mr-2" />
+                    Serviciile Noastre
+                </MudText>
+
+                <MudList T="Service" Dense="true">
+                    @foreach (var service in _services)
+                    {
+                        <MudListItem>
+                            <div class="d-flex justify-space-between align-center" style="width: 100%">
+                                <div>
+                                    <MudText Typo="Typo.body1"><strong>@service.Name</strong></MudText>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary">@service.Description</MudText>
+                                </div>
+                                <div class="text-right">
+                                    <MudText Typo="Typo.body1" Color="Color.Primary"><strong>@service.Price.ToString("N0") RON</strong></MudText>
+                                    <MudText Typo="Typo.caption">@service.DurationMinutes minute</MudText>
+                                </div>
+                            </div>
+                        </MudListItem>
+                        <MudDivider />
+                    }
+                </MudList>
+            </MudPaper>
+
+            <MudPaper Class="pa-4 mt-4" Elevation="2">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.History" Color="Color.Primary" Class="mr-3" />
+                    <div>
+                        <MudText Typo="Typo.body1">Ai deja programări?</MudText>
+                        <MudLink Href="/my-appointments" Color="Color.Primary">
+                            Vezi istoricul programărilor tale →
+                        </MudLink>
+                    </div>
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private bool _loading = true;
+    private bool _isAdmin = false;
+    private string? _currentUserId;
+    private Client? _userClient;
+    
+    // Admin dashboard data
+    private int _todayAppointments;
+    private int _upcomingAppointments;
+    private int _totalClients;
+    private int _activeServices;
+    private List<Appointment> _todayAppointmentsList = new();
+
+    // User booking data
+    private List<Service> _services = new();
+    private Appointment _newAppointment = new();
+    private DateTime? _appointmentDate;
+    private TimeSpan? _appointmentTime;
+    private bool _formValid = false;
+    private bool _saving = false;
+    private MudForm _form = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        
+        _isAdmin = user.IsInRole(UserRoles.Administrator);
+        
+        if (!_isAdmin && user.Identity?.IsAuthenticated == true)
+        {
+            var appUser = await UserManager.GetUserAsync(user);
+            _currentUserId = appUser?.Id;
+            
+            if (appUser != null)
+            {
+                await EnsureUserClientExists(appUser);
+            }
+        }
+
+        await LoadData();
+    }
+
+    private async Task EnsureUserClientExists(ApplicationUser user)
+    {
+        var clients = await ClientService.SearchAsync(user.Email ?? "");
+        _userClient = clients.FirstOrDefault(c => c.Email == user.Email);
+
+        if (_userClient == null && !string.IsNullOrEmpty(user.Email))
+        {
+            _userClient = new Client
+            {
+                Name = user.FullName,
+                Email = user.Email,
+                Phone = user.PhoneNumber ?? "N/A"
+            };
+            _userClient = await ClientService.CreateAsync(_userClient);
+        }
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _services = await ServiceService.GetActiveAsync();
+
+            if (_isAdmin)
+            {
+                var today = DateTime.Today;
+                var todayUtc = DateTime.SpecifyKind(today, DateTimeKind.Utc);
+                
+                _todayAppointmentsList = await AppointmentService.GetByDateAsync(todayUtc);
+                _todayAppointments = _todayAppointmentsList.Count;
+
+                var upcomingList = await AppointmentService.GetUpcomingAsync(7);
+                _upcomingAppointments = upcomingList.Count;
+
+                var clients = await ClientService.GetAllAsync();
+                _totalClients = clients.Count;
+
+                _activeServices = _services.Count;
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task BookAppointment()
+    {
+        if (_newAppointment.ServiceId == 0 || !_appointmentDate.HasValue || !_appointmentTime.HasValue)
+        {
+            Snackbar.Add("Completați toate câmpurile obligatorii.", Severity.Warning);
+            return;
+        }
+
+        if (_userClient == null)
+        {
+            Snackbar.Add("Eroare: Nu s-a putut crea profilul de client.", Severity.Error);
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var startDateTime = _appointmentDate.Value.Date.Add(_appointmentTime.Value);
+            
+            var appointment = new Appointment
+            {
+                ClientId = _userClient.Id,
+                ServiceId = _newAppointment.ServiceId,
+                StartTime = DateTime.SpecifyKind(startDateTime, DateTimeKind.Utc),
+                Notes = _newAppointment.Notes,
+                CreatedByUserId = _currentUserId
+            };
+
+            await AppointmentService.CreateAsync(appointment);
+            
+            var service = _services.First(s => s.Id == _newAppointment.ServiceId);
+            Snackbar.Add($"Programare creată cu succes! {service.Name} pe {startDateTime:dd MMM yyyy} la ora {startDateTime:HH:mm}", Severity.Success);
+
+            // Reset form
+            _newAppointment = new Appointment();
+            _appointmentDate = null;
+            _appointmentTime = null;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Color GetStatusColor(AppointmentStatus status)
+    {
+        return status switch
+        {
+            AppointmentStatus.Scheduled => Color.Info,
+            AppointmentStatus.Completed => Color.Success,
+            AppointmentStatus.Cancelled => Color.Error,
+            AppointmentStatus.NoShow => Color.Warning,
+            _ => Color.Default
+        };
+    }
+
+    private string GetStatusText(AppointmentStatus status)
+    {
+        return status switch
+        {
+            AppointmentStatus.Scheduled => "Programat",
+            AppointmentStatus.Completed => "Finalizat",
+            AppointmentStatus.Cancelled => "Anulat",
+            AppointmentStatus.NoShow => "Absent",
+            _ => "Necunoscut"
+        };
+    }
+}

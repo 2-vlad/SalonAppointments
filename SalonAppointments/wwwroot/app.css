@@ -1,0 +1,164 @@
+/* Global Styles */
+html, body {
+    font-family: 'Poppins', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* Smooth scrolling */
+html {
+    scroll-behavior: smooth;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #7C3AED;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #6D28D9;
+}
+
+/* Dark mode scrollbar */
+.mud-theme-dark ::-webkit-scrollbar-track {
+    background: #1E293B;
+}
+
+.mud-theme-dark ::-webkit-scrollbar-thumb {
+    background: #A78BFA;
+}
+
+/* Card hover effects */
+.mud-paper {
+    transition: box-shadow 0.3s ease, transform 0.2s ease;
+}
+
+.mud-paper:hover {
+    box-shadow: 0 8px 25px rgba(124, 58, 237, 0.15) !important;
+}
+
+/* Button transitions */
+.mud-button-root {
+    transition: all 0.2s ease;
+}
+
+/* Table row hover effect */
+.mud-table-row:hover {
+    background-color: rgba(124, 58, 237, 0.05) !important;
+}
+
+.mud-theme-dark .mud-table-row:hover {
+    background-color: rgba(167, 139, 250, 0.1) !important;
+}
+
+/* Avatar gradient */
+.mud-avatar {
+    background: linear-gradient(135deg, #7C3AED 0%, #EC4899 100%) !important;
+}
+
+/* Navigation menu active state */
+.mud-nav-link.active {
+    background-color: rgba(124, 58, 237, 0.12) !important;
+    border-left: 3px solid #7C3AED;
+}
+
+.mud-theme-dark .mud-nav-link.active {
+    background-color: rgba(167, 139, 250, 0.15) !important;
+    border-left: 3px solid #A78BFA;
+}
+
+/* Chip styles */
+.mud-chip {
+    font-weight: 500;
+}
+
+/* Dialog animation */
+.mud-dialog {
+    animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Stats card gradient backgrounds */
+.stats-card-primary {
+    background: linear-gradient(135deg, #7C3AED 0%, #9333EA 100%);
+}
+
+.stats-card-success {
+    background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+}
+
+.stats-card-info {
+    background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);
+}
+
+.stats-card-warning {
+    background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+    .mud-typography-h4 {
+        font-size: 1.5rem !important;
+    }
+    
+    .mud-container {
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+    }
+}
+
+/* Loading animation */
+.loading-skeleton {
+    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+    background-size: 200% 100%;
+    animation: loading 1.5s infinite;
+}
+
+@keyframes loading {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* Focus states for accessibility */
+.mud-input-control:focus-within {
+    outline: 2px solid rgba(124, 58, 237, 0.3);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Error state styling */
+.blazor-error-boundary {
+    background: #FEE2E2;
+    border: 1px solid #EF4444;
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1rem 0;
+}
+
+.blazor-error-boundary::after {
+    content: "A apărut o eroare. Vă rugăm reîncărcați pagina.";
+    color: #DC2626;
+}

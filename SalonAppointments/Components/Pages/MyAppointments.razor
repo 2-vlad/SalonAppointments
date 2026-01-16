@@ -1,0 +1,276 @@
+@page "/my-appointments"
+@using Microsoft.AspNetCore.Identity
+@attribute [Authorize]
+@inject IAppointmentService AppointmentService
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+
+<PageTitle>Istoricul Programărilor - Salon Appointments</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">
+    <MudIcon Icon="@Icons.Material.Filled.History" Class="mr-2" />
+    Istoricul Programărilor Mele
+</MudText>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="2">
+        <div class="d-flex justify-space-between align-center flex-wrap gap-4">
+            <div>
+                <MudText Typo="Typo.body1">
+                    Ai <strong>@_upcomingCount</strong> programări viitoare și <strong>@_pastCount</strong> programări finalizate.
+                </MudText>
+            </div>
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Href="/">
+                Programare Nouă
+            </MudButton>
+        </div>
+    </MudPaper>
+
+    @if (_upcomingAppointments.Any())
+    {
+        <MudText Typo="Typo.h6" Class="mb-2 mt-4">
+            <MudIcon Icon="@Icons.Material.Filled.Upcoming" Class="mr-2" />
+            Programări Viitoare
+        </MudText>
+        
+        <MudPaper Class="pa-4 mb-4" Elevation="2">
+            <MudTable Items="@_upcomingAppointments" Hover="true" Striped="true">
+                <HeaderContent>
+                    <MudTh>Data</MudTh>
+                    <MudTh>Ora</MudTh>
+                    <MudTh>Serviciu</MudTh>
+                    <MudTh>Preț</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Acțiuni</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Data">
+                        <MudText Typo="Typo.body2">
+                            <strong>@context.StartTime.ToString("ddd, dd MMM yyyy")</strong>
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Ora">
+                        <MudText Typo="Typo.body2" Color="Color.Primary">
+                            @context.StartTime.ToString("HH:mm") - @context.EndTime.ToString("HH:mm")
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Serviciu">
+                        <MudText>@context.Service.Name</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@context.Service.DurationMinutes minute</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Preț">
+                        <MudText Color="Color.Success"><strong>@context.Service.Price.ToString("N0") RON</strong></MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)" Variant="Variant.Filled">
+                            @GetStatusText(context.Status)
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Acțiuni">
+                        @if (context.Status == AppointmentStatus.Scheduled && context.StartTime > DateTime.UtcNow.AddHours(24))
+                        {
+                            <MudButton Size="Size.Small" 
+                                       Variant="Variant.Outlined" 
+                                       Color="Color.Error"
+                                       StartIcon="@Icons.Material.Filled.Cancel"
+                                       OnClick="@(() => CancelAppointment(context))">
+                                Anulează
+                            </MudButton>
+                        }
+                        else if (context.Status == AppointmentStatus.Scheduled)
+                        {
+                            <MudTooltip Text="Nu se poate anula cu mai puțin de 24h înainte">
+                                <MudIcon Icon="@Icons.Material.Filled.Info" Color="Color.Warning" />
+                            </MudTooltip>
+                        }
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+    }
+
+    @if (_pastAppointments.Any())
+    {
+        <MudText Typo="Typo.h6" Class="mb-2 mt-4">
+            <MudIcon Icon="@Icons.Material.Filled.History" Class="mr-2" />
+            Istoric Programări
+        </MudText>
+        
+        <MudPaper Class="pa-4" Elevation="2">
+            <MudTable Items="@_pastAppointments" Hover="true" Striped="true">
+                <HeaderContent>
+                    <MudTh>Data</MudTh>
+                    <MudTh>Ora</MudTh>
+                    <MudTh>Serviciu</MudTh>
+                    <MudTh>Preț</MudTh>
+                    <MudTh>Status</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Data">
+                        <MudText Typo="Typo.body2" Style="opacity: 0.7">
+                            @context.StartTime.ToString("ddd, dd MMM yyyy")
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Ora">
+                        <MudText Typo="Typo.body2" Style="opacity: 0.7">
+                            @context.StartTime.ToString("HH:mm") - @context.EndTime.ToString("HH:mm")
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Serviciu">
+                        <MudText Style="opacity: 0.7">@context.Service.Name</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Preț">
+                        <MudText Style="opacity: 0.7">@context.Service.Price.ToString("N0") RON</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)" Variant="Variant.Outlined">
+                            @GetStatusText(context.Status)
+                        </MudChip>
+                    </MudTd>
+                </RowTemplate>
+                <PagerContent>
+                    <MudTablePager PageSizeOptions="new int[] { 5, 10, 25 }" />
+                </PagerContent>
+            </MudTable>
+        </MudPaper>
+    }
+
+    @if (!_upcomingAppointments.Any() && !_pastAppointments.Any())
+    {
+        <MudPaper Class="pa-8 text-center" Elevation="2">
+            <MudIcon Icon="@Icons.Material.Filled.EventBusy" Size="Size.Large" Color="Color.Secondary" Class="mb-4" />
+            <MudText Typo="Typo.h6" Class="mb-2">Nu ai nicio programare încă</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+                Fă prima ta programare și bucură-te de serviciile noastre!
+            </MudText>
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Primary" 
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Href="/">
+                Programează-te Acum
+            </MudButton>
+        </MudPaper>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private List<Appointment> _upcomingAppointments = new();
+    private List<Appointment> _pastAppointments = new();
+    private int _upcomingCount;
+    private int _pastCount;
+    private string? _currentUserId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        
+        // Redirect admins to their dashboard
+        if (user.IsInRole(UserRoles.Administrator))
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+        
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            var appUser = await UserManager.GetUserAsync(user);
+            _currentUserId = appUser?.Id;
+        }
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            if (!string.IsNullOrEmpty(_currentUserId))
+            {
+                var allAppointments = await AppointmentService.GetAllAsync();
+                var myAppointments = allAppointments
+                    .Where(a => a.CreatedByUserId == _currentUserId)
+                    .ToList();
+
+                var now = DateTime.UtcNow;
+                
+                _upcomingAppointments = myAppointments
+                    .Where(a => a.StartTime >= now && a.Status != AppointmentStatus.Cancelled)
+                    .OrderBy(a => a.StartTime)
+                    .ToList();
+                
+                _pastAppointments = myAppointments
+                    .Where(a => a.StartTime < now || a.Status == AppointmentStatus.Cancelled)
+                    .OrderByDescending(a => a.StartTime)
+                    .ToList();
+
+                _upcomingCount = _upcomingAppointments.Count;
+                _pastCount = _pastAppointments.Count(a => a.Status == AppointmentStatus.Completed);
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task CancelAppointment(Appointment appointment)
+    {
+        var result = await DialogService.ShowMessageBox(
+            "Confirmare Anulare",
+            $"Sigur doriți să anulați programarea pentru {appointment.Service.Name} din {appointment.StartTime:dd MMM yyyy} la ora {appointment.StartTime:HH:mm}?",
+            yesText: "Da, anulează",
+            cancelText: "Nu");
+
+        if (result == true)
+        {
+            try
+            {
+                await AppointmentService.UpdateStatusAsync(appointment.Id, AppointmentStatus.Cancelled);
+                Snackbar.Add("Programare anulată cu succes.", Severity.Info);
+                await LoadData();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Eroare: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    private Color GetStatusColor(AppointmentStatus status)
+    {
+        return status switch
+        {
+            AppointmentStatus.Scheduled => Color.Info,
+            AppointmentStatus.Completed => Color.Success,
+            AppointmentStatus.Cancelled => Color.Error,
+            AppointmentStatus.NoShow => Color.Warning,
+            _ => Color.Default
+        };
+    }
+
+    private string GetStatusText(AppointmentStatus status)
+    {
+        return status switch
+        {
+            AppointmentStatus.Scheduled => "Programat",
+            AppointmentStatus.Completed => "Finalizat",
+            AppointmentStatus.Cancelled => "Anulat",
+            AppointmentStatus.NoShow => "Absent",
+            _ => "Necunoscut"
+        };
+    }
+}

@@ -1,0 +1,129 @@
+@page "/account/register"
+
+<PageTitle>Înregistrare - Salon Appointments</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    <MudPaper Class="pa-6" Elevation="3">
+        <div class="d-flex flex-column align-center mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.PersonAdd" Size="Size.Large" Color="Color.Primary" Class="mb-2" />
+            <MudText Typo="Typo.h4" Color="Color.Primary">Cont Nou</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Creează un cont pentru a programa vizite</MudText>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4">@_errorMessage</MudAlert>
+        }
+
+        <form action="/api/account/register" method="post">
+            <MudTextField @bind-Value="_fullName"
+                          Name="fullName"
+                          Label="Nume Complet"
+                          Required="true"
+                          RequiredError="Numele este obligatoriu"
+                          Variant="Variant.Outlined"
+                          Class="mb-3"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Person" />
+
+            <MudTextField @bind-Value="_email"
+                          Name="email"
+                          Label="Email"
+                          InputType="InputType.Email"
+                          Required="true"
+                          RequiredError="Email-ul este obligatoriu"
+                          Variant="Variant.Outlined"
+                          Class="mb-3"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Email" />
+
+            <MudTextField @bind-Value="_phone"
+                          Name="phone"
+                          Label="Telefon (opțional)"
+                          InputType="InputType.Telephone"
+                          Variant="Variant.Outlined"
+                          Class="mb-3"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Phone" />
+
+            <MudTextField @bind-Value="_password"
+                          Name="password"
+                          Label="Parolă"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Required="true"
+                          RequiredError="Parola este obligatorie"
+                          Variant="Variant.Outlined"
+                          Class="mb-3"
+                          HelperText="Minim 6 caractere, o literă și o cifră"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@(_showPassword ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                          OnAdornmentClick="TogglePasswordVisibility" />
+
+            <MudTextField @bind-Value="_confirmPassword"
+                          Name="confirmPassword"
+                          Label="Confirmă Parola"
+                          InputType="@(_showPassword ? InputType.Text : InputType.Password)"
+                          Required="true"
+                          RequiredError="Confirmarea parolei este obligatorie"
+                          Variant="Variant.Outlined"
+                          Class="mb-4" />
+
+            <MudButton ButtonType="ButtonType.Submit"
+                       Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Disabled="@(!IsFormValid)">
+                Înregistrare
+            </MudButton>
+        </form>
+
+        <MudDivider Class="my-6" />
+
+        <div class="d-flex justify-center">
+            <MudText Typo="Typo.body2">
+                Ai deja cont?
+                <MudLink Href="/account/login" Color="Color.Primary">Autentifică-te</MudLink>
+            </MudText>
+        </div>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private bool _showPassword;
+    private string _fullName = string.Empty;
+    private string _email = string.Empty;
+    private string _phone = string.Empty;
+    private string _password = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private string? _errorMessage;
+
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    private bool IsFormValid => 
+        !string.IsNullOrEmpty(_fullName) && 
+        !string.IsNullOrEmpty(_email) && 
+        !string.IsNullOrEmpty(_password) && 
+        !string.IsNullOrEmpty(_confirmPassword);
+
+    protected override void OnInitialized()
+    {
+        _errorMessage = Error switch
+        {
+            "password_mismatch" => "Parolele nu coincid.",
+            "DuplicateUserName" => "Acest email este deja folosit.",
+            "DuplicateEmail" => "Acest email este deja folosit.",
+            "PasswordTooShort" => "Parola trebuie să aibă cel puțin 6 caractere.",
+            "PasswordRequiresDigit" => "Parola trebuie să conțină cel puțin o cifră.",
+            "PasswordRequiresLower" => "Parola trebuie să conțină cel puțin o literă mică.",
+            _ when !string.IsNullOrEmpty(Error) => $"Eroare: {Error}",
+            _ => null
+        };
+    }
+
+    private void TogglePasswordVisibility()
+    {
+        _showPassword = !_showPassword;
+    }
+}
